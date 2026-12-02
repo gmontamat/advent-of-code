@@ -31,6 +31,11 @@ def main(instructions: str) -> int:
     rearranged = "".join(sorted(rearranged))
     reverse_map = {"1": "r", "2": "v", "3": "b", "4": "g", "5": "y", "6": "o"}
     rearranged = "".join([reverse_map[i] for i in rearranged])
+    d = distance(rearranged)
+    # O(1) = 6 * (len(instructions) - 1) + V_min
+    # where V = 6 for r, 5 for v, ..., 1 for o
+    if 'o' in instructions:
+        assert d == 6 * (len(instructions) - 1) + 1
     return distance(rearranged)
 
 
