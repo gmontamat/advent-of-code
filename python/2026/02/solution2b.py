@@ -36,7 +36,17 @@ def main(instructions: str) -> int:
     # where V = 6 for r, 5 for v, ..., 1 for o
     if 'o' in instructions:
         assert d == 6 * (len(instructions) - 1) + 1
-    return distance(rearranged)
+    elif 'y' in instructions:
+        assert d == 6 * (len(instructions) - 1) + 2
+    elif 'g' in instructions:
+        assert d == 6 * (len(instructions) - 1) + 3
+    elif 'b' in instructions:
+        assert d == 6 * (len(instructions) - 1) + 4
+    elif 'v' in instructions:
+        assert d == 6 * (len(instructions) - 1) + 5
+    else:
+        assert d == 6 * (len(instructions) - 1) + 6
+    return d
 
 
 if __name__ == "__main__":
