@@ -4,7 +4,6 @@
 # ///
 
 import sys
-# import random
 
 sys.setrecursionlimit(10000)
 
@@ -18,7 +17,6 @@ def press(current: int, button: str) -> int:
         return current // int(button[1:])
     elif "->" in button:
         nums = button.split("->")
-        assert len(nums) == 2
         current = str(current)
         new = ""
         for digit in current:
