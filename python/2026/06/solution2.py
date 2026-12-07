@@ -5,46 +5,124 @@
 
 import sys
 
-from collections import permutations
+from copy import deepcopy
 from math import sqrt
 
 
-def dfs(grid, step, all_corners, checks, connections, used):
-    if step == size:
+def dfs(grid, step, all_corners, connections, used, solutions):
+    step += 1
+    if step == len(grid):
+        solutions.append(deepcopy(grid))
+        return
+    # find corner at grid[step][step]
+    prev = grid[step - 1][step - 1]
+    corner = None
+    for c in all_corners[step]:
+        if c not in used and len(set(connections[c]) & set(connections[prev])) == 2:
+            corner = c
+            break
+    if corner is None:
+        return  # no corner fits
+    # find one left and one above corner
+    candidates = list((set(connections[corner]) & set(connections[prev])) - used)
+    if len(candidates) != 2:
+        return
+    for a, b in (candidates, candidates[::-1]):
+        g = deepcopy(grid)
+        u = used | {corner, a, b}
+        g[step][step] = corner
+        g[step - 1][step] = a
+        g[step][step - 1] = b
         ok = True
-        for _id, coord in checks.items():
-            if grid[coord[0]][coord[1]] != _id:
+        i = 1
+        while step - i > 0:
+            i += 1
+            col_cand = (set(connections[g[step - i][step - 1]]) &
+                        set(connections[g[step - i + 1][step]]) - u)
+            if len(col_cand) != 1:
                 ok = False
                 break
-        return ok
+            col = col_cand.pop()
+            g[step - i][step] = col
+            u.add(col)
+            row_cand = (set(connections[g[step - 1][step - i]]) &
+                        set(connections[g[step][step - i + 1]]) - u)
+            if len(row_cand) != 1:
+                ok = False
+                break
+            row = row_cand.pop()
+            g[step][step - i] = row
+            u.add(row)
+        if ok:
+            dfs(g, step, all_corners, connections, u, solutions)
+
+
+def dfsbad(grid, step, all_corners, connections, used, solutions):
     step += 1
-    # fill in corner at step 
+    if step == len(grid):
+        solutions.append(deepcopy(grid))
+        return
+    # fill corner at step
     for corner in all_corners[step]:
-        if len(set(connections[corner]).union(set(connections[grid[step-1][step-1]]))) == 2:
+        if len(set(connections[corner]) & set(connections[grid[step-1][step-1]])) == 2:
             grid[step][step] = corner
             used.add(corner)
             break
-    # fill rows
-
-
-
-    if step == 1:
-        # we have 2 possible rotations
-        candidates = list(set(connections[grid[0][0]]).union(set(connections[grid[1][1]])))
-        assert candidates == 2
-        grid[1][0] = candidates[0]
-        grid[0][1] = candidates[1]
-        if dfs(grid, step, all_corners, checks, connections, used):
-            return True
-        # backtrack
-        used = {grid[0][0], grid[1][1], candidates[0], candidates[1]}
-        grid[1][0] = candidates[1]
-        grid[0][1] = candidates[0]
-        return dfs(grid, step, all_corners, checks, connections, used)
     else:
-        candidates = list(set(connections[grid[0][0]]).union(set(connections[grid[1][1]])))
-
-    return dfs(grid, step, all_corners, checks, connections, used)
+        return
+    # fill the rest
+    candidates = list(
+        set(connections[grid[step][step]]) &
+        set(connections[grid[step-1][step-1]])
+    )
+    # print(candidates)
+    grid[step-1][step] = candidates[0]
+    grid[step][step-1] = candidates[1]
+    i = 1
+    valid = True
+    added = set(candidates)
+    while step - i > 0:
+        i += 1
+        col_candidate = set(connections[grid[step-i][step-1]]) & set(connections[grid[step-i+1][step]])
+        if not col_candidate:
+            valid = False
+            break
+        col = col_candidate.pop()
+        grid[step-i][step] = col
+        added.add(col)
+        row_candidate = set(connections[grid[step-1][step-i]]) & set(connections[grid[step][step-i+1]])
+        if not row_candidate:
+            valid = False
+            break
+        row = row_candidate.pop()
+        grid[step][step-i] = row
+        added.add(row)
+    if valid:
+        dfs(grid, step, all_corners, connections, used | added, solutions)
+    # backtrack
+    grid[step-1][step] = candidates[1]
+    grid[step][step-1] = candidates[0]
+    i = 1
+    valid = True
+    added = set(candidates)
+    while step - i > 0:
+        i += 1
+        col_candidate = set(connections[grid[step-i][step-1]]) & set(connections[grid[step-i+1][step]])
+        if not col_candidate:
+            valid = False
+            break
+        col = col_candidate.pop()
+        grid[step-i][step] = col
+        added.add(col)
+        row_candidate = set(connections[grid[step-1][step-i]]) & set(connections[grid[step][step-i+1]])
+        if not row_candidate:
+            valid = False
+            break
+        row = row_candidate.pop()
+        grid[step][step-i] = row
+        added.add(row)
+    if valid:
+        dfs(grid, step, all_corners, connections, used | added, solutions)
 
 
 def main(connections: dict[str, list[str]]) -> str:
@@ -72,6 +150,7 @@ def main(connections: dict[str, list[str]]) -> str:
         else:
             inner_pieces.add(id_in)
     # we need to build from the center
+    original_connections = deepcopy(connections)
     all_corners = []
     center = None
     while True:
@@ -95,23 +174,30 @@ def main(connections: dict[str, list[str]]) -> str:
         # remove current corners
         corner_pieces = new_corners.copy()
     # now we need to actually solve the puzzle
+    all_corners = all_corners + [{center}] + all_corners[::-1]
+    solutions = []
+    for corner in all_corners[0]:
+        grid = [[0] * size for _ in range(size)]
+        grid[0][0] = corner
+        # 4 solutions
+        dfs(grid, 0, all_corners, original_connections, {corner}, solutions)
+    print(len(solutions))
     check = {
         "1": (47, 30),
         "2": (29, 59),
-        "3": (56, 35),
-        center: (size // 2, size // 2),
+        # "3": (56, 35),
+        # center: (size // 2, size // 2),
     }
-    for corner in all_corners[0]:
-        grid = [[0] * size] * size
-        grid[0][0] = corner
-        # 4 solutions
-        dfs(grid, 0, all_corners, connections, {corner})
-        
-
-            for row in range(size):
-                for col in range(size):
-                    if grid[row][col] == "2026":
-                        return f"{row},{col}"
+    for solution in solutions:
+        values = {}
+        for row in range(size):
+            for col in range(size):
+                if solution[row][col] in ['1', '2', '2026']:
+                    values[solution[row][col]] = (row, col)
+        print(values)
+        if (check["1"][0] - check["2"][0] == values["1"][0] - values["2"][0] and
+            check["1"][1] - check["2"][1] == values["1"][1] - values["2"][1]):
+            return values["2026"][0] - values["1"][0] + check["1"][0], values["2026"][1] - values["1"][1] + check["1"][1]
     return "nan"
 
 
