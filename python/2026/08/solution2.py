@@ -4,27 +4,32 @@
 # ///
 
 import sys
+import math
 
 
-def naive(string: str, start: int, length: int) -> str:
-    n = 0
-    while len(string) < start + length:
-        n += 1
-        chars = string[(n-1):(n-1)+n]
-        string += chars[::-1]
-        # print(chars, string)
-    return string[(start-1):(start-1)+length]
+def get_steps(position: int, seedlen: int):
+  return (math.isqrt(8 * (position - seedlen) - 7) + 1) // 2
 
 
-def main(string: str, start: int, length: int) -> str:
+def first_occurrence(k: int, seedlen: int):
+  return k * (k - 1) // 2 + 1 + seedlen
+
+
+def main(seed: str, start: int, length: int) -> str:
     start += 100000000000000
     # don't build the string!
     # focus on one letter of the password
-    # see where it was copied from (and so on)
-    # 1 + 2 + 3 + 4 + ... + N-1 + N = (N+1)*N/2
-    # at step N, the length is: len(seed) + (N+1)*N/2
-    # len(seed) + (N+1)*N/2 >= start + length
-    return 0
+    # see where it was copied from (and so on and so forth)
+    seedlen = len(seed)
+    password = ""
+    for position in range(start, start + length):
+        while position > seedlen:
+            steps = get_steps(position, seedlen)  # steps needed to get there
+            starter = first_occurrence(steps, seedlen)
+            ender = starter + steps
+            position = steps + (ender - position - 1)
+        password += seed[position-1]
+    return password
 
 
 if __name__ == "__main__":
