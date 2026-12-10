@@ -9,6 +9,8 @@ from typing import Optional
 from copy import deepcopy
 
 
+sys.setrecursionlimit(10000)
+
 def board(options, size) -> str:
     view = "\n"
     for row in range(size):
@@ -20,6 +22,7 @@ def board(options, size) -> str:
                 view += trace
         view += "\n"
     return view
+
 
 def get_print_time(options, size) -> int:
     base = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
@@ -39,16 +42,160 @@ def get_print_time(options, size) -> int:
     return total
 
 
-def is_solved(options, size) -> bool:
-    for row in range(size):
-        for col in range(size):
-            if len(options[(row, col)]) != 1:
-                return False
-    return True
+def dfs(current, prev, total, visited, options):
+    if current in visited:
+        if len(visited) < total:
+            return None
+        else:
+            return options
+    visited.add(current)
+    no_up    = {"|", "L", "J"}
+    no_down  = {"|", "7", "F"}
+    no_left  = {"-", "7", "J"}
+    no_right = {"-", "F", "L"}
+    r, c = current
+    traces = list(options[current])
+    saved = options[current].copy()
+    for option in traces:
+        result = None
+        options[current] = {option}
+        if option == "F":
+            # ports: down (r+1,c) and right (r,c+1)
+            if prev == (r + 1, c):
+                if options[(r, c + 1)] & no_left:
+                    result = dfs((r, c + 1), current, total, visited.copy(), options)
+            elif prev == (r, c + 1):
+                if options[(r + 1, c)] & no_up:
+                    result = dfs((r + 1, c), current, total, visited.copy(), options)
+        elif option == "7":
+            # ports: down (r+1,c) and left (r,c-1)
+            if prev == (r + 1, c):
+                if options[(r, c - 1)] & no_right:
+                    result = dfs((r, c - 1), current, total, visited.copy(), options)
+            elif prev == (r, c - 1):
+                if options[(r + 1, c)] & no_up:
+                    result = dfs((r + 1, c), current, total, visited.copy(), options)
+        elif option == "L":
+            # ports: up (r-1,c) and right (r,c+1)
+            if prev == (r - 1, c):
+                if options[(r, c + 1)] & no_left:
+                    result = dfs((r, c + 1), current, total, visited.copy(), options)
+            elif prev == (r, c + 1):
+                if options[(r - 1, c)] & no_down:
+                    result = dfs((r - 1, c), current, total, visited.copy(), options)
+        elif option == "J":
+            # ports: up (r-1,c) and left (r,c-1)
+            if prev == (r - 1, c):
+                if options[(r, c - 1)] & no_right:
+                    result = dfs((r, c - 1), current, total, visited.copy(), options)
+            elif prev == (r, c - 1):
+                if options[(r - 1, c)] & no_down:
+                    result = dfs((r - 1, c), current, total, visited.copy(), options)
+        elif option == "|":
+            # ports: up (r-1,c) and down (r+1,c)
+            if prev == (r - 1, c):
+                if options[(r + 1, c)] & no_up:
+                    result = dfs((r + 1, c), current, total, visited.copy(), options)
+            elif prev == (r + 1, c):
+                if options[(r - 1, c)] & no_down:
+                    result = dfs((r - 1, c), current, total, visited.copy(), options)
+        else:
+            assert option == "-"
+            # ports: left (r,c-1) and right (r,c+1)
+            if prev == (r, c - 1):
+                if options[(r, c + 1)] & no_left:
+                    result = dfs((r, c + 1), current, total, visited.copy(), options)
+            elif prev == (r, c + 1):
+                if options[(r, c - 1)] & no_right:
+                    result = dfs((r, c - 1), current, total, visited.copy(), options)
+        if result is not None:
+            return result
+    options[current] = saved
+    visited.discard(current)
+    return None
 
 
-def dfs(current, direction, total, visited, options):
-    if current
+def dfsbad(current, prev, total, visited, options):
+    if current in visited:
+        if len(visited) < total:
+            return None
+        else:
+            return options
+    visited.add(current)
+    no_up = {"|", "L", "J"}
+    no_down = {"|", "7", "F"}
+    no_left = {"-", "7", "J"}
+    no_right = {"-", "F", "L"}
+    # Recursion
+    traces = list(options[current])
+    saved = options[current].copy()
+    for option in traces:
+        result = None
+        if option == "F":
+            options[current] = {"F"}
+            if prev[1] > current[1]:
+                if options[(current[0] + 1, current[1])] & no_up:
+                    result = dfs((current[0] + 1, current[1]), current, total, visited.copy(), options)
+            else:
+                if options[(current[0], current[1] + 1)] & no_left:
+                    result = dfs((current[0], current[1] + 1), current, total, visited.copy(), options)
+            if result is not None:
+                return result
+        elif option == "7":
+            options[current] = {"7"}
+            if prev[1] < current[1]:
+                if options[(current[0] + 1, current[1])] & no_up:
+                    result = dfs((current[0] + 1, current[1]), current, total, visited.copy(), options)
+            else:
+                assert prev[0] > current[0]
+                if options[(current[0], current[1] - 1)] & no_right:
+                    result = dfs((current[0], current[1] - 1), current, total, visited.copy(), options)
+            if result is not None:
+                return result
+        elif option == "L":
+            options[current] = {"L"}
+            if prev[0] < current[0]:
+                if options[(current[0], current[1] + 1)] & no_left:
+                    result = dfs((current[0], current[1] + 1), current, total, visited.copy(), options)
+            else:
+                if options[(current[0] - 1, current[1])] & no_down:
+                    result = dfs((current[0] - 1, current[1]), current, total, visited.copy(), options)
+            if result is not None:
+                return result
+        elif option == "J":
+            options[current] = {"J"}
+            if prev[0] < current[0]:
+                if options[(current[0], current[1] - 1)] & no_right:
+                    result = dfs((current[0], current[1] - 1), current, total, visited.copy(), options)
+            else:
+                if options[(current[0] - 1, current[1])] & no_down:
+                    result = dfs((current[0] - 1, current[1]), current, total, visited.copy(), options)
+            if result is not None:
+                return result
+        elif option == "|":
+            options[current] = {"|"}
+            if prev[0] < current[0]:
+                if options[(current[0] + 1, current[1])] & no_up:
+                    result = dfs((current[0] + 1, current[1]), current, total, visited.copy(), options)
+            else:
+                if options[(current[0] - 1, current[1])] & no_down:
+                    result = dfs((current[0] - 1, current[1]), current, total, visited.copy(), options)
+            if result is not None:
+                return result
+        else:
+            assert option == "-"
+            options[current] = {"-"}
+            if prev[1] < current[1]:
+                if options[(current[0], current[1] + 1)] & no_left:
+                    result = dfs((current[0], current[1] + 1), current, total, visited.copy(), options)
+            else:
+                if options[(current[0], current[1] - 1)] & no_right:
+                    result = dfs((current[0], current[1] - 1), current, total, visited.copy(), options)
+            if result is not None:
+                return result
+    options[current] = saved
+    visited.discard(current)
+    return None
 
 
 def solve(
@@ -126,124 +273,13 @@ def solve(
                 # Have we found something
                 if len(possibilities) < len(options[(row, col)]):
                     changes = True
-                    if len(possibilities) == 0:  # Fail immediately!
-                        return None
                     options[(row, col)] = possibilities
-    # Check if solved
-    minimum_cell = (None, None)
-    minimum_options = 9
-    best_degree = 0
-    solved = True
+    obstructions = 0
     for row in range(size):
         for col in range(size):
-            n = len(options[(row, col)])
-            if n == 0:
-                return None
-            elif n > 1:
-                solved = False
-                if n < minimum_options:
-                    minimum_options = n
-                    minimum_cell = (row, col)
-                if n == minimum_options:
-                    unsolved_neighbors = sum(
-                        1 for nr, nc in [(row-1,col), (row+1,col), (row,col-1), (row,col+1)]
-                        if 0 <= nr < size and 0 <= nc < size and len(options[(nr,nc)]) > 1
-                    )
-                    if unsolved_neighbors > best_degree:
-                        minimum_cell = (row, col)
-                        best_degree = unsolved_neighbors
-    if solved:
-        # is it a single connected circuit?
-        # count "#"s
-        obstructions = 0
-        for row in range(size):
-            for col in range(size):
-                if next(iter(options[(row, col)])) == "#":
-                    obstructions += 1
-        cell = (0, 0)
-        visited = 0
-        direction = 0  # 0: left, 1: down, 2: right, 3: up
-        while cell != (0, 0) or visited == 0:
-            visited += 1
-            trace = next(iter(options[cell]))
-            if trace == "F":
-                if direction == 0:
-                    cell = (cell[0] + 1, cell[1])
-                    direction = 1
-                else:
-                    if direction == 3:
-                        cell = (cell[0], cell[1] + 1)
-                        direction = 2
-                    else:
-                        return None
-            elif trace == "7":
-                if direction == 2:
-                    cell = (cell[0] + 1, cell[1])
-                    direction = 1
-                else:
-                    if direction == 3:
-                        cell = (cell[0], cell[1] - 1)
-                        direction = 0
-                    else:
-                        return None
-            elif trace == "J":
-                if direction == 2:
-                    cell = (cell[0] - 1, cell[1])
-                    direction = 3
-                else:
-                    if direction == 1:
-                        cell = (cell[0], cell[1] - 1)
-                        direction = 0
-                    else:
-                        return None
-            elif trace == "L":
-                if direction == 0:
-                    cell = (cell[0] - 1, cell[1])
-                    direction = 3
-                else:
-                    if direction == 1:
-                        cell = (cell[0], cell[1] + 1)
-                        direction = 2
-                    else:
-                        return None
-            elif trace == "-":
-                if direction == 2:
-                    cell = (cell[0], cell[1] + 1)
-                    direction = 2
-                else:
-                    if direction == 0:
-                        cell = (cell[0], cell[1] - 1)
-                        direction = 0
-                    else:
-                        return None
-            else:
-                assert trace == "|"
-                if direction == 1:
-                    cell = (cell[0] + 1, cell[1])
-                    direction = 1
-                else:
-                    if direction == 3:
-                        cell = (cell[0] - 1, cell[1])
-                        direction = 3
-                    else:
-                        return None
-        if visited == size * size - obstructions:
-            #print(board(options, size))
-            #print(get_print_time(options, size))
-            #print()
-            return options
-        else:
-            #print("foo")
-            return None
-    # if has_inner_loop(options, size):
-    #     return None
-    # Recurse (use almost solved cell)
-    for trace in list(options[minimum_cell]):
-        candidate = deepcopy(options)
-        candidate[minimum_cell] = {trace}
-        result = solve(candidate, size)
-        if result is not None:
-            return result
+            if next(iter(options[(row, col)])) == "#":
+                obstructions += 1
+    return dfs((0, 0), (0, 1), size * size - obstructions, set(), options)
 
 
 def main(grid: list[list[str]]) -> int:

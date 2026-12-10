@@ -21,6 +21,7 @@ def board(options, size) -> str:
         view += "\n"
     return view
 
+
 def get_print_time(options, size) -> int:
     base = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
     total = 0
@@ -39,128 +40,131 @@ def get_print_time(options, size) -> int:
     return total
 
 
-def is_solved(options, size) -> bool:
-    for row in range(size):
-        for col in range(size):
-            if len(options[(row, col)]) != 1:
-                return False
-    return True
+# connect-sets: traces that have a port facing that direction
+CONNECT_UP    = {"|", "L", "J"}
+CONNECT_DOWN  = {"|", "7", "F"}
+CONNECT_LEFT  = {"-", "7", "J"}
+CONNECT_RIGHT = {"-", "F", "L"}
+
+# side of X -> (delta to that neighbor, set of traces the NEIGHBOR needs to face X)
+SIDES = {
+    "up":    ((-1, 0), CONNECT_DOWN),
+    "down":  (( 1, 0), CONNECT_UP),
+    "left":  ((0, -1), CONNECT_RIGHT),
+    "right": ((0,  1), CONNECT_LEFT),
+}
+# set of traces X needs to have a port toward that side
+PORT = {"up": CONNECT_UP, "down": CONNECT_DOWN, "left": CONNECT_LEFT, "right": CONNECT_RIGHT}
+OPPOSITE  = {"up": "down", "down": "up", "left": "right", "right": "left"}
+# direction of travel when walking from X into the neighbor on that side
+ENTRY_DIR = {"up": 3, "down": 1, "left": 0, "right": 2}  # 0:left 1:down 2:right 3:up
 
 
-def has_inner_loop(options, size):
-    """
-    Check if solved cells form a premature closed loop.
-    Returns True if there's a loop that doesn't include all required cells.
-    """
-    # Find a solved non-obstruction cell to start from
-    start = None
-    total_required = 0
-    for row in range(size):
-        for col in range(size):
-            cell_options = options[(row, col)]
-            if len(cell_options) == 1:
-                trace = next(iter(cell_options))
-                if trace != "#":
-                    total_required += 1
-                    if start is None:
-                        start = (row, col)
-            else:
-                # Unsolved cells still count as required
-                total_required += 1
-    
-    if start is None:
-        return False
-    
-    # Trace the path from start, following only solved cells
-    connects_up = {"|", "L", "J"}
-    connects_down = {"|", "7", "F"}
-    connects_left = {"-", "7", "J"}
-    connects_right = {"-", "F", "L"}
-    
-    cell = start
-    direction = None  # Figure out initial direction
-    
-    # Determine initial direction based on start cell's trace
-    trace = next(iter(options[start]))
-    if trace in connects_right:
-        direction = 2  # right
-    elif trace in connects_down:
-        direction = 1  # down
-    elif trace in connects_left:
-        direction = 0  # left
-    else:
-        direction = 3  # up
-    
-    visited_solved = 0
-    hit_unsolved = False
-    
+def follow_open_path(options, size, cell, direction):
+    seen = {cell}
     while True:
         trace = next(iter(options[cell]))
-        visited_solved += 1
-        
-        # Determine next cell and direction
         if trace == "F":
-            if direction == 0:
-                cell, direction = (cell[0] + 1, cell[1]), 1
-            elif direction == 3:
-                cell, direction = (cell[0], cell[1] + 1), 2
-            else:
-                return False  # Invalid path
+            if direction == 0:   cell, direction = (cell[0] + 1, cell[1]), 1
+            elif direction == 3: cell, direction = (cell[0], cell[1] + 1), 2
+            else: return None
         elif trace == "7":
-            if direction == 2:
-                cell, direction = (cell[0] + 1, cell[1]), 1
-            elif direction == 3:
-                cell, direction = (cell[0], cell[1] - 1), 0
-            else:
-                return False
+            if direction == 2:   cell, direction = (cell[0] + 1, cell[1]), 1
+            elif direction == 3: cell, direction = (cell[0], cell[1] - 1), 0
+            else: return None
         elif trace == "J":
-            if direction == 2:
-                cell, direction = (cell[0] - 1, cell[1]), 3
-            elif direction == 1:
-                cell, direction = (cell[0], cell[1] - 1), 0
-            else:
-                return False
+            if direction == 2:   cell, direction = (cell[0] - 1, cell[1]), 3
+            elif direction == 1: cell, direction = (cell[0], cell[1] - 1), 0
+            else: return None
         elif trace == "L":
-            if direction == 0:
-                cell, direction = (cell[0] - 1, cell[1]), 3
-            elif direction == 1:
-                cell, direction = (cell[0], cell[1] + 1), 2
-            else:
-                return False
+            if direction == 0:   cell, direction = (cell[0] - 1, cell[1]), 3
+            elif direction == 1: cell, direction = (cell[0], cell[1] + 1), 2
+            else: return None
         elif trace == "-":
-            if direction == 2:
-                cell, direction = (cell[0], cell[1] + 1), 2
-            elif direction == 0:
-                cell, direction = (cell[0], cell[1] - 1), 0
-            else:
-                return False
-        elif trace == "|":
-            if direction == 1:
-                cell, direction = (cell[0] + 1, cell[1]), 1
-            elif direction == 3:
-                cell, direction = (cell[0] - 1, cell[1]), 3
-            else:
-                return False
-        
-        # Check bounds
-        if cell[0] < 0 or cell[0] >= size or cell[1] < 0 or cell[1] >= size:
-            return False
-        
-        # Check if next cell is unsolved
+            if direction == 2:   cell, direction = (cell[0], cell[1] + 1), 2
+            elif direction == 0: cell, direction = (cell[0], cell[1] - 1), 0
+            else: return None
+        else:
+            assert trace == "|"
+            if direction == 1:   cell, direction = (cell[0] + 1, cell[1]), 1
+            elif direction == 3: cell, direction = (cell[0] - 1, cell[1]), 3
+            else: return None
+        if not (0 <= cell[0] < size and 0 <= cell[1] < size):
+            return None
+        if cell in seen:  # closed a loop of solved cells
+            return None
+        seen.add(cell)
+        if options[cell] == {"#"}:
+            return None
         if len(options[cell]) > 1:
-            hit_unsolved = True
-            break
-        
-        # Check if we're back at start
-        if cell == start:
-            break
-    
-    # If we completed a loop without hitting unsolved cells,
-    # and didn't visit all required cells, it's a premature inner loop
-    if not hit_unsolved and visited_solved < total_required:
-        return True
-    
-    return False
+            return cell  # reached a free cell
+
+
+def classify_neighbors(options, size, row, col):
+    """
+    Split  neighbors into open (trace faces X),
+    wall (#/edge/wrong-direction),
+    and free (unsolved) sides.
+    """
+    open_sides, wall_sides, free_sides = [], [], []
+    for side in ("up", "down", "left", "right"):
+        (dr, dc), faces_x = SIDES[side]
+        nr, nc = row + dr, col + dc
+        if not (0 <= nr < size and 0 <= nc < size):
+            wall_sides.append(side)
+            continue
+        cell_opts = options[(nr, nc)]
+        if len(cell_opts) > 1:
+            free_sides.append((side, nr, nc))
+            continue
+        trace = next(iter(cell_opts))
+        if trace == "#" or trace not in faces_x:
+            wall_sides.append(side)
+        else:
+            open_sides.append((side, nr, nc))
+    return open_sides, wall_sides, free_sides
+
+
+def apply_path_rule(options, size):
+    """
+    If an unsolved cell X has exactly 1 open neighbor, 1 wall neighbor and
+    2 free neighbors: X must enter from the open neighbor and exit through
+    one of the free ones. Follow the open neighbor until it reaches a free
+    cell; if that cell is one of the free X neighbors, pretend it's a wall:
+    X is forced through the other free neighbor to avoid an inner loop.
+    """
+    narrowed = False
+    for row in range(size):
+        for col in range(size):
+            if len(options[(row, col)]) <= 1:
+                continue
+            open_sides, wall_sides, free_sides = classify_neighbors(options, size, row, col)
+            if not (len(open_sides) == 1 and len(wall_sides) == 1 and len(free_sides) == 2):
+                continue
+            a_side, ar, ac = open_sides[0]
+            reached = follow_open_path(options, size, (ar, ac), ENTRY_DIR[a_side])
+            if reached is None:
+                continue
+            f_side = next((s for s, fr, fc in free_sides if (fr, fc) == reached), None)
+            if f_side is None:
+                continue  # reached free cell isn't adjacent to X: no info
+            other_side = next(s for s, _, _ in free_sides if s != f_side)
+            # X: port toward the open neighbor + port toward the other free cell,
+            #    never a port toward the reached cell
+            new_opts = (options[(row, col)] & PORT[a_side] & PORT[other_side]) - PORT[f_side]
+            if len(new_opts) < len(options[(row, col)]):
+                if not new_opts:
+                    return False, True
+                options[(row, col)] = new_opts
+                narrowed = True
+            # reached free cell: can't connect back toward X either (symmetric)
+            f_opts = options[reached] - PORT[OPPOSITE[f_side]]
+            if len(f_opts) < len(options[reached]):
+                if not f_opts:
+                    return False, True
+                options[reached] = f_opts
+                narrowed = True
+    return narrowed, False
 
 
 def solve(
@@ -241,6 +245,12 @@ def solve(
                     if len(possibilities) == 0:  # Fail immediately!
                         return None
                     options[(row, col)] = possibilities
+        # prune premature inner loops
+        narrowed, dead = apply_path_rule(options, size)
+        if dead:
+            return None
+        if narrowed:
+            changes = True
     # Check if solved
     minimum_cell = (None, None)
     minimum_options = 9
@@ -347,8 +357,6 @@ def solve(
         else:
             #print("foo")
             return None
-    # if has_inner_loop(options, size):
-    #     return None
     # Recurse (use almost solved cell)
     for trace in list(options[minimum_cell]):
         candidate = deepcopy(options)
