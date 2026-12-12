@@ -73,7 +73,7 @@ def reverse(instructions: list[str], acc: int) -> int:
     return len(numbers)
 
 
-def consolidate(number_ranges):
+def consolidate(number_ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
     number_ranges.sort()
     consolidated = []
     start, end =  number_ranges[0]
@@ -127,11 +127,13 @@ def reverse_smart(instructions: list[str], acc: int) -> int:
                         elif candidate_lb < ref <= candidate_ub:
                             additional.append((candidate_lb, ref-1))
                     else:
-                        numbers[i] = None
                         if candidate_ub < ref:
                             numbers[i]  = (candidate_lb, candidate_ub)
                         elif candidate_lb < ref <= candidate_ub:
                             numbers[i] = (candidate_lb, ref-1)
+                        else:
+                            # we can't reach these values
+                            numbers[i] = None
                 else:  # if acc > 2380
                     if ub <= ref:
                         numbers[i] = (lb, ub)
@@ -146,12 +148,14 @@ def reverse_smart(instructions: list[str], acc: int) -> int:
                         elif candidate_ub > ref >= candidate_lb:
                             additional.append((ref+1, candidate_ub))
                     else:
-                        numbers[i] = None
                         if candidate_lb > ref:
-                            additional.append((candidate_lb, candidate_ub))
+                            numbers[i] = (candidate_lb, candidate_ub)
                         elif candidate_ub > ref >= candidate_lb:
-                            additional.append((ref+1, candidate_ub))
-            numbers = consolidate([r for r in set(numbers + additional) if r is not None])
+                            numbers[i] = (ref+1, candidate_ub)
+                        else:
+                            # we can't reach these values
+                            numbers[i] = None
+            numbers = consolidate([r for r in set(numbers + additional) if r])
     total = 0
     for start, end in numbers:
         total += end - start + 1
@@ -164,7 +168,7 @@ def main(instructions: list[str], number: int) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: solution1.py <file>")
+        print("Usage: solution2.py <file>")
         sys.exit(0)
     file_path = sys.argv[1]
     instructions = []
