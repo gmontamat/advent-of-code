@@ -55,9 +55,9 @@ def reverse(instructions: list[str], acc: int) -> int:
             additional = []
             for i, number in enumerate(numbers):
                 if plus:
-                    candidate = numbers[i] - operand
+                    candidate = number - operand
                 else:
-                    candidate = operand - numbers[i]
+                    candidate = operand - number
                 if lt and number >= ref:
                     numbers[i] = number
                     if candidate < ref:
@@ -67,8 +67,13 @@ def reverse(instructions: list[str], acc: int) -> int:
                     if candidate > ref:
                         additional.append(candidate)
                 else:
-                    numbers[i] = candidate
-            numbers = sorted(list(set(numbers + additional)))
+                    if lt and candidate < ref:
+                        numbers[i] = candidate
+                    elif not lt and candidate > ref:
+                        numbers[i] = candidate
+                    else:
+                        numbers[i] = None
+            numbers = sorted([n for n in set(numbers + additional) if n])
         #print(c, len(numbers))
     return len(numbers)
 
