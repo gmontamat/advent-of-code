@@ -10,7 +10,7 @@ lot to learn for me.
 
 ![Calendar](aoc2026.gif)
 
-![Personal Times](personal_times.png)
+<img src="personal_times.png" alt="Personal Times" width="200">
 
 ## Usage
 
