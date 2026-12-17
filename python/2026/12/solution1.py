@@ -7,6 +7,7 @@ import sys
 import heapq
 
 from functools import cache
+from collections import Counter
 
 
 left_right = {}
@@ -440,26 +441,21 @@ def main(recursive, mundane, recursions) -> int:
     # because the path size explodes
     grid = recursive["T"]
     width = len(grid[0])
-    cost, path = bfs("T")
+    cost, path = bfs("T", "left", "right")
+    path_counter = Counter(path)
+    costs = {("T", "left", "right"): cost}
     print(0, cost - 1)
     for step in range(1, recursions + 1):
+        new_counter = Counter([])
         cost = 0
-        new_path = []
-        for room, start, end in path:
-            partial_cost, partial_path = bfs(room, start, end)
-            new_path.extend(partial_path)
-            cost += partial_cost
-        path = new_path
+        for path, count in path_counter.items():
+            room, start, end = path
+            path_cost, path = bfs(room, start, end)
+            cost += path_cost * count
+            for t in path:
+                new_counter[t] += count
+        path_counter = new_counter
         print(step, cost - 1)
-    #     new_grid = []
-    #     for row in grid:
-    #         for i in range(width):
-    #             new_row = []
-    #             for template in row:
-    #                 new_row.extend(recursive[template][i])
-    #             new_grid.append(new_row)
-    #     grid = new_grid
-    #     print(step, bfs(grid))
     return cost - 1
 
 
